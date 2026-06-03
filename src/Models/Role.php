@@ -31,11 +31,12 @@ class Role extends Model
     {
         return RoleFactory::new();
     }
-
-    protected static function boot()
+    
+    /**
+     * The "booted" method of the model.
+    */
+    protected static function booted(): void
     {
-        parent::boot();
-
         static::creating(function ($role) {
             if (empty($role->slug)) {
                 $role->slug = Str::slug($role->name);

@@ -30,7 +30,7 @@ class Permission extends Model
         return PermissionFactory::new();
     }
 
-    protected static function booted()
+    protected static function booted(): void
     {
         static::creating(function ($permission) {
             /**

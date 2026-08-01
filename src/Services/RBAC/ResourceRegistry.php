@@ -5,7 +5,7 @@ class ResourceRegistry
 {
     protected array $resources = [];
 
-    public function register(string $slug, string $label = null): void
+    public function register(string $slug, ?string $label = null): void
     {
         $this->resources[$slug] = $label ?: ucfirst($slug);
     }

@@ -5,23 +5,51 @@ use Illuminate\Support\Facades\Route;
 use ApurbaLabs\IAM\Http\Controllers\Api\CheckController;
 use ApurbaLabs\IAM\Http\Controllers\Api\RoleController;
 use ApurbaLabs\IAM\Http\Controllers\Api\PermissionController;
+use ApurbaLabs\IAM\Http\Controllers\Api\ScopeController;
 
-Route::prefix('api/iam')->middleware(['api', 'auth:sanctum'])->group(function () {
-    // CHECK PERMISSION
-    Route::post('/check', [CheckController::class, 'check']);
+Route::prefix('api/iam')
+    ->middleware(['api', 'auth:sanctum'])
+    ->group(function () {
 
-    // ROLES
-    Route::apiResource('/roles', RoleController::class);
+        /*
+        |--------------------------------------------------------------------------
+        | Authorization
+        |--------------------------------------------------------------------------
+        */
 
-    // PERMISSIONS
-    Route::get('permissions', [PermissionController::class, 'index']);
-    Route::post('permissions', [PermissionController::class, 'store']);
+        Route::post('check', [CheckController::class, 'check']);
 
-    // ROLE -> PERMISSION (Management within RoleController)
-    Route::get('roles/{role}/permissions', [RoleController::class, 'permissions']);
-    Route::post('roles/{role}/permissions', [RoleController::class, 'syncPermissions']);
+        /*
+        |--------------------------------------------------------------------------
+        | Roles
+        |--------------------------------------------------------------------------
+        */
 
-    // USER -> ROLE
-    //Route::post('users/{user}/roles', [UserRoleController::class, 'attach']);
-    //Route::delete('users/{user}/roles/{role}', [UserRoleController::class, 'detach']);
-});
+        Route::apiResource('roles', RoleController::class);
+
+        Route::get(
+            'roles/{role}/permissions',
+            [RoleController::class, 'permissions']
+        );
+
+        Route::post(
+            'roles/{role}/permissions',
+            [RoleController::class, 'syncPermissions']
+        );
+
+        /*
+        |--------------------------------------------------------------------------
+        | Permissions
+        |--------------------------------------------------------------------------
+        */
+
+        Route::apiResource('permissions', PermissionController::class);
+
+        /*
+        |--------------------------------------------------------------------------
+        | Scopes
+        |--------------------------------------------------------------------------
+        */
+
+        Route::apiResource('scopes', ScopeController::class);
+    });

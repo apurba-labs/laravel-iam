@@ -16,7 +16,12 @@ class RoleController extends Controller
     public function index()
     {
         return response()->json(
-            Role::orderBy('name')->get()
+            Role::withCount([
+                'permissions',
+                'users'
+            ])
+            ->orderBy('name')
+            ->get()
         );
     }
 

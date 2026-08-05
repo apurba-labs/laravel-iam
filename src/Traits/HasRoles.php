@@ -66,6 +66,26 @@ trait HasRoles
     }
 
     /**
+     * Sync roles to the user with optional scope.
+     */
+    public function syncRoles(array $roles, $scopeId = null)
+    {
+        $payload = [];
+
+        foreach ($roles as $roleId) {
+            $payload[$roleId] = [
+                'scope_id' => $scopeId,
+            ];
+        }
+
+        $this->roles()->sync($payload);
+
+        $this->flushIAMCache();
+
+        return $this;
+    }
+
+    /**
      * Get unique permissions for this user, filtered by scope.
      * This uses a single query instead of flattening in PHP.
      */

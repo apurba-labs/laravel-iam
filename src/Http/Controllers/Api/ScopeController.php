@@ -5,6 +5,7 @@ namespace ApurbaLabs\IAM\Http\Controllers\Api;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use ApurbaLabs\IAM\Models\Scope;
+use Illuminate\Validation\Rule;
 
 class ScopeController extends Controller
 {

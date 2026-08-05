@@ -10,10 +10,23 @@ use Illuminate\Support\Str;
 class Role extends Model
 {
     use HasFactory;
-
-    protected $guarded = [];
     
     protected $table = 'iam_roles';
+
+    protected $fillable = [
+        'name',
+        'slug',
+        'description',
+        'is_system',
+        'is_hidden',
+        'has_full_access',
+    ];
+
+    protected $casts = [
+        'is_system' => 'boolean',
+        'is_hidden' => 'boolean',
+        'has_full_access' => 'boolean',
+    ];
 
     public function permissions()
     {

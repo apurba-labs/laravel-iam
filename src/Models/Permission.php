@@ -20,11 +20,6 @@ class Permission extends Model
         return $this->belongsToMany(Role::class, 'iam_role_permission');
     }
 
-    public function getRouteKeyName(): string
-    {
-        return 'slug';
-    }
-
     protected static function newFactory()
     {
         return PermissionFactory::new();

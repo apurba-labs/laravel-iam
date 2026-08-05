@@ -34,9 +34,18 @@ class PermissionController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate([
-            'name' => ['required', 'string', 'unique:iam_permissions,name'],
-            'resource' => ['required', 'string'],
-            'action' => ['required', 'string'],
+            'slug' => [
+                'required',
+                'string',
+                'unique:iam_permissions,slug',
+            ],
+            'name' => [
+                'nullable',
+                'string',
+                'unique:iam_permissions,name',
+            ],
+            'resource' => ['nullable', 'string'],
+            'action' => ['nullable', 'string'],
             'description' => ['nullable', 'string'],
         ]);
 
@@ -52,17 +61,24 @@ class PermissionController extends Controller
     public function update(Request $request, Permission $permission)
     {
         $data = $request->validate([
-            'name' => 'required|string|unique:iam_permissions,name,' . $permission->id,
-            'resource' => 'required|string',
-            'action' => 'required|string',
-            'description' => 'nullable|string',
+            'slug' => [
+                'required',
+                'string',
+                'unique:iam_permissions,slug,' . $permission->id,
+            ],
+            'name' => [
+                'nullable',
+                'string',
+                'unique:iam_permissions,name,' . $permission->id,
+            ],
+            'resource' => ['nullable', 'string'],
+            'action' => ['nullable', 'string'],
+            'description' => ['nullable', 'string'],
         ]);
 
         $permission->update($data);
 
-        return response()->json(
-            $permission->refresh()
-        );
+        return response()->json($permission->fresh());
     }
 
     /**

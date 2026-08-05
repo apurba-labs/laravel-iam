@@ -32,7 +32,28 @@ class IAMManager
         string $permission,
         $scopeId = null
     ): bool {
-        return $this->resolver->can($user, $permission, $scopeId);
+        if ($this->hasGlobalFullAccessRole($user)) {
+            return true;
+        }
+
+        return $this->resolver->can(
+            $user,
+            $permission,
+            $scopeId
+        );
+    }
+
+    private function hasGlobalFullAccessRole(
+        Authorizable $user
+    ): bool {
+        if (! method_exists($user, 'roles')) {
+            return false;
+        }
+
+        return $user->roles()
+            ->where('iam_roles.has_full_access', true)
+            ->wherePivotNull('scope_id')
+            ->exists();
     }
 
     /**

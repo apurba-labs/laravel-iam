@@ -6,6 +6,7 @@ use ApurbaLabs\IAM\Http\Controllers\Api\CheckController;
 use ApurbaLabs\IAM\Http\Controllers\Api\RoleController;
 use ApurbaLabs\IAM\Http\Controllers\Api\PermissionController;
 use ApurbaLabs\IAM\Http\Controllers\Api\ScopeController;
+use ApurbaLabs\IAM\Http\Controllers\Api\UserRoleController;
 
 Route::prefix('api/iam')
     ->middleware(['api', 'auth:sanctum'])
@@ -52,4 +53,26 @@ Route::prefix('api/iam')
         */
 
         Route::apiResource('scopes', ScopeController::class);
+
+        
+        /*
+        |--------------------------------------------------------------------------
+        | User Roles
+        |--------------------------------------------------------------------------
+        */
+
+        Route::get(
+            'users/{user}/roles',
+            [UserRoleController::class, 'index']
+        );
+
+        Route::post(
+            'users/{user}/roles',
+            [UserRoleController::class, 'sync']
+        );
+
+        Route::delete(
+            'users/{user}/roles/{role}',
+            [UserRoleController::class, 'detach']
+        );
     });

@@ -106,6 +106,8 @@ class ScopeIsolationTest extends TestCase
         [$user, $role] = $this->grant('invoice.view', null);
         $this->assertTrue(IAM::can($user, 'invoice.view'));
         $user->syncRoles([$role->id], 7);
+        $this->assertTrue(IAM::can($user, 'invoice.view'));
+        $user->removeRole($role);
         $this->assertFalse(IAM::can($user, 'invoice.view'));
         $this->assertTrue(IAM::can($user, 'invoice.view', 7));
         $this->expectException(\InvalidArgumentException::class);

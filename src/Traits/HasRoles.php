@@ -33,67 +33,174 @@ trait HasRoles
     }
 
     /**
-     * Assign a role to a user within a specific scope.
+     * Assign a role without changing assignments in other scopes.
      */
     public function assignRole($roleIdentifier, $scopeId = null)
     {
-        if (!AssignmentScope::valid($scopeId)) {
-            throw new \InvalidArgumentException('Invalid IAM scope.');
-        }
+        $this->validateAssignmentScope($scopeId);
+        $role = $this->resolveAssignmentRole($roleIdentifier);
 
-        $role = null;
+        $this->getConnection()->transaction(function () use ($role, $scopeId) {
+            $this->lockAssignmentOwner();
 
-        // If it's already a Role object, use it directly
-        if ($roleIdentifier instanceof Role) {
-            $role = $roleIdentifier;
-        } 
-        // If it's a numeric ID
-        elseif (is_numeric($roleIdentifier)) {
-            $role = Role::find($roleIdentifier);
-        } 
-        // If it's a String (Slug or Name)
-        else {
-            $role = Role::where('slug', $roleIdentifier)
-                        ->orWhere('name', $roleIdentifier)
-                        ->first();
-        }
+            $relation = $this->assignmentRelation($scopeId);
 
-        if ($role) {
-            // We use attach or syncWithoutDetaching with the pivot data
-            $this->roles()->syncWithoutDetaching([
-                $role->id => ['scope_id' => $scopeId]
-            ]);
-            
-            $this->flushIAMCache();
-            
-            return $this;
-        }
+            if (!$relation->whereKey($role->getKey())->exists()) {
+                $this->roles()->attach($role->getKey(), [
+                    'scope_id' => $scopeId,
+                ]);
+            }
+        });
 
-        throw new \Exception("Role [{$roleIdentifier}] not found.");
+        $this->unsetRelation('roles');
+        $this->flushIAMCache();
+
+        return $this;
     }
 
     /**
-     * Sync roles to the user with optional scope.
+     * Remove a role from one exact scope.
+     */
+    public function removeRole($roleIdentifier, $scopeId = null)
+    {
+        $this->validateAssignmentScope($scopeId);
+        $role = $this->resolveAssignmentRole($roleIdentifier);
+
+        $this->getConnection()->transaction(function () use ($role, $scopeId) {
+            $this->lockAssignmentOwner();
+
+            $this->assignmentRelation($scopeId)
+                ->detach($role->getKey());
+        });
+
+        $this->unsetRelation('roles');
+        $this->flushIAMCache();
+
+        return $this;
+    }
+
+    /**
+     * Replace role assignments within one exact scope.
      */
     public function syncRoles(array $roles, $scopeId = null)
+    {
+        $this->validateAssignmentScope($scopeId);
+
+        $this->getConnection()->transaction(function () use ($roles, $scopeId) {
+            $this->lockAssignmentOwner();
+
+            $roleIds = [];
+
+            // Resolve every role before changing existing assignments.
+            foreach ($roles as $identifier) {
+                $role = $this->resolveAssignmentRole($identifier);
+                $roleIds[] = $role->getKey();
+            }
+
+            $roleIds = array_values(array_unique($roleIds));
+
+            $current = $this->assignmentRelation($scopeId)
+                ->get()
+                ->modelKeys();
+
+            $remove = array_values(array_diff($current, $roleIds));
+            $add = array_values(array_diff($roleIds, $current));
+
+            if ($remove !== []) {
+                $this->assignmentRelation($scopeId)->detach($remove);
+            }
+
+            foreach ($add as $roleId) {
+                $this->roles()->attach($roleId, [
+                    'scope_id' => $scopeId,
+                ]);
+            }
+        });
+
+        $this->unsetRelation('roles');
+        $this->flushIAMCache();
+
+        return $this;
+    }
+
+    /**
+     * Mutations target an exact scope, never global fallback.
+     */
+    private function assignmentRelation($scopeId): BelongsToMany
+    {
+        $relation = $this->roles();
+
+        return $scopeId === null
+            ? $relation->wherePivotNull('scope_id')
+            : $relation->wherePivot('scope_id', $scopeId);
+    }
+
+    private function validateAssignmentScope($scopeId): void
     {
         if (!AssignmentScope::valid($scopeId)) {
             throw new \InvalidArgumentException('Invalid IAM scope.');
         }
 
-        $payload = [];
+        if (!$this->exists || $this->getKey() === null) {
+            throw new \InvalidArgumentException(
+                'IAM assignments require a persisted user.'
+            );
+        }
+    }
 
-        foreach ($roles as $roleId) {
-            $payload[$roleId] = [
-                'scope_id' => $scopeId,
-            ];
+    /**
+     * Serialize cooperating assignment mutations for this user.
+     */
+    private function lockAssignmentOwner(): void
+    {
+        $this->newQuery()
+            ->whereKey($this->getKey())
+            ->lockForUpdate()
+            ->firstOrFail();
+    }
+
+    private function resolveAssignmentRole($identifier): Role
+    {
+        if ($identifier instanceof Role) {
+            $role = $identifier->exists
+                ? Role::find($identifier->getKey())
+                : null;
+        } elseif (
+            (is_int($identifier) || is_string($identifier))
+            && AssignmentScope::valid($identifier)
+        ) {
+            $role = Role::find($identifier);
+        } elseif (
+            is_string($identifier)
+            && $identifier !== ''
+            && !is_numeric($identifier)
+        ) {
+            $matches = Role::query()
+                ->where(function ($query) use ($identifier) {
+                    $query->where('slug', $identifier)
+                        ->orWhere('name', $identifier);
+                })
+                ->limit(2)
+                ->get();
+
+            if ($matches->count() > 1) {
+                throw new \InvalidArgumentException(
+                    'Ambiguous IAM role identifier.'
+                );
+            }
+
+            $role = $matches->first();
+        } else {
+            $role = null;
         }
 
-        $this->roles()->sync($payload);
+        if (!$role) {
+            throw new \InvalidArgumentException(
+                'IAM role not found or invalid.'
+            );
+        }
 
-        $this->flushIAMCache();
-
-        return $this;
+        return $role;
     }
 
     /**

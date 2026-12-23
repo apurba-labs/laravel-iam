@@ -1,0 +1,18 @@
+# Recognize existing CRLF terminators without converting files on checkout.
+/README.md whitespace=cr-at-eol
+/routes/api.php whitespace=cr-at-eol
+/src/Http/Controllers/Api/CheckController.php whitespace=cr-at-eol
+/src/Http/Controllers/Api/PermissionController.php whitespace=cr-at-eol
+/src/IAMManager.php whitespace=cr-at-eol
+/src/Middleware/CheckPermission.php whitespace=cr-at-eol
+/src/Providers/IAMServiceProvider.php whitespace=cr-at-eol
+/src/Services/RBAC/PermissionResolver.php whitespace=cr-at-eol
+/src/Traits/HasRoles.php whitespace=cr-at-eol
+/tests/Feature/V1/PermissionTest.php whitespace=cr-at-eol
+/tests/Feature/V1/AuthorizationComparisonTest.php whitespace=cr-at-eol
+/src/Console/Commands/SyncPermissions.php whitespace=cr-at-eol
+/database/seeders/IAMTestDataSeeder.php whitespace=cr-at-eol
+tests/Feature/V1/ApiPermissionTest.php whitespace=cr-at-eol
+tests/Feature/V1/BladeDirectiveTest.php whitespace=cr-at-eol
+tests/Feature/V1/PermissionCheckTest.php whitespace=cr-at-eol
+tests/Feature/V1/WorkflowResolutionTest.php whitespace=cr-at-eol

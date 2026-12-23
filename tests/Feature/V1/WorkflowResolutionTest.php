@@ -13,7 +13,7 @@ class WorkflowResolutionTest extends TestCase
 {
     use RefreshDatabase;
 
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function it_can_resolve_users_for_a_specific_workflow_step_in_a_scope()
     {
         // Setup: Create two branches (Scopes)

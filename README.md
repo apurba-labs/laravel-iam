@@ -1,277 +1,367 @@
-# Laravel IAM (Identity & Access Management)
+# Laravel IAM
 
 [![Latest Version on Packagist](https://img.shields.io/packagist/v/apurba-labs/laravel-iam.svg?style=flat-square)](https://packagist.org/packages/apurba-labs/laravel-iam)
 [![Total Downloads](https://img.shields.io/packagist/dt/apurba-labs/laravel-iam.svg?style=flat-square)](https://packagist.org/packages/apurba-labs/laravel-iam)
-[![License](https://img.shields.io/badge/license-MIT-brightgreen.svg?style=flat-square)](LICENSE.md)
+[![License](https://img.shields.io/badge/license-MIT-brightgreen.svg?style=flat-square)](LICENSE)
 
-A powerful, context-aware Identity and Access Management (IAM) system for Laravel. Inspired by AWS IAM, built for modern SaaS architectures.
+Context-aware Identity and Access Management for Laravel
+applications, providing role-based access control, scoped
+assignments, canonical permissions and wildcard authorization.
 
-## Quick Example
+## Features
 
-```php
-IAM::can($user, 'inventory.approve', $branchId);
-IAM::can($user, 'post.edit')
-IAM::usersWithPermission('approval.finance.approve')
-IAM::usersWithRole('manager')
-IAM::rolesForUser($user)
-IAM::permissionsForUser($user)
-```
+- Global and scoped role assignments.
+- Independent assignments across multiple scopes.
+- Canonical resource-action permissions.
+- Resource and action wildcard grants.
+- Full-access roles.
+- Dynamic resource and action registration.
+- Transactional permission synchronization.
+- Laravel middleware and Blade integration.
+- Optional Laravel Gate integration.
+- Optional protected management API.
+- Database-level assignment and mapping uniqueness.
 
-```md
-Example:
-IAM::rolesForUser(auth()->user())
+## Version 2.0
 
-Use cases:
-profile screens 
-admin UI 
-audit ordebug
-```
-```md
-Example:
-IAM::permissionsForUser(auth()->user())
+Version 2.0 introduces breaking security and authorization changes.
 
-Use cases:
-effective permission display
-debug tools
-admin dashboards
-policy introspection
-```
----
+Existing installations must review the
+[upgrade guide](UPGRADING.md) before upgrading.
+
+Management routes and automatic Laravel Gate integration are
+disabled by default.
+
+## Requirements and verification
+
+- PHP 8.4 within the supported Composer constraint.
+- Laravel 12 with a compatible users table.
+- A compatible relational database.
+
+| Component | Verification |
+|---|---|
+| PHP 8.4.21 | Passed |
+| Laravel 12.78.0 | Package regression passed |
+| SQLite | 153 tests, 689 assertions |
+| MariaDB 10.11.20 | Migration and database integrity acceptance |
+
+MariaDB acceptance includes installation, rollback, populated
+migration round trips, duplicate detection, foreign key integrity
+and independent-connection uniqueness checks.
+
+Other framework and database combinations require separate
+verification. Database-level concurrency acceptance does not
+establish concurrency safety for every application service.
 
 ## Installation
 
-Install the package via composer:
+~~~sh
+composer require apurba-labs/laravel-iam:^2.0
+~~~
 
-```bash
-composer require apurba-labs/laravel-iam
-```
-Run migrations:
-```php
+Ensure the host application's users table exists before the IAM
+user-role migration runs.
+
+Review the migration plan before applying migrations:
+
+~~~sh
+php artisan migrate:status
 php artisan migrate
-```
----
-## Key Features
+~~~
 
-* **Contextual Scopes:** Assign roles to users for specific branches or tenants.
-* **Wildcard Logic:** Support for `resource.*`, `*.action`, and `*.*` overrides.
-* **Action Aliasing:** Built-in `manage` capability (grants all actions for a resource).
-* **Developer Friendly:** Dynamic Resource & Action registration.
-* **Performance First:** Built-in caching for permission resolution.
+Existing installations must follow the upgrade guide first.
 
----
-## ⚖️ Design Philosophy: Contextual Authority
+## User model
 
-Most RBAC (Role-Based Access Control) packages treat permissions as "Global Flags." In modern SaaS and Enterprise applications, authority is rarely that simple. 
+Implement the Authorizable contract and use the HasRoles trait.
 
-**Laravel IAM** is built on the principle that power is **Contextual**. A user might be a `Manager` in the *Dhaka Branch* but only a `Viewer` in the *Chittagong Branch*. Our engine resolves this complexity using a prioritized hierarchy we call the **Four Levels of Truth**.
-
-### 🧠 The "Four Levels of Truth"
-
-When you check a permission like `invoice.approve`, the engine doesn't just look for a string match. It evaluates authority from the broadest scope to the most specific to ensure maximum flexibility and security.
-
-#### 🔑 Permission Hierarchy: "Context-Aware RBAC"
-
-| Level | Type | Example | Description |
-| :---: | :--- | :--- | :--- |
-| **1** | `Global` | `*.*` | **Full Access**: Absolute power across all resources and actions. |
-| **2** | `Resource` | `invoice.*` | **Module Control**: Full authority over a specific resource. |
-| **3** | `Action` | `*.approve` | **Action Specialist**: Specific action allowed system-wide. |
-| **4** | `Atomic` | `invoice.approve` | **Task Specific**: One specific action on one resource. |
-
-> **Performance Note:** The engine uses a "Fast-Pass" strategy. If Level 1 or 2 is satisfied, the resolution exits immediately, ensuring that administrative accounts experience zero latency during authorization checks.
-
----
-## 🧱 Architectural Design Patterns
-
-Laravel IAM is not just a collection of scripts; it is a structured engine built using industry-standard patterns to ensure scalability and maintainability.
-
-### 🗄️ Registry Pattern
-We use a **Registry Pattern** for Resource and Action management. This decouples your application's domain logic from the database, allowing you to register permissions dynamically via Service Providers without hitting the database on every boot.
-
-### 🛡️ Singleton & Manager Pattern
-The `IAMManager` acts as a **Singleton** within the Laravel Service Container. This ensures a single source of truth for authorization checks during a request lifecycle, enabling efficient memory usage and consistent caching.
-
-### 🔌 Facade & Proxy Pattern
-By providing a **Facade**, we offer a clean, expressive API (`IAM::can()`). Internally, this proxies calls to the underlying `PermissionResolver`, shielding the developer from the complexity of the hierarchical resolution logic.
-
-### 🔍 Strategy Pattern
-The `PermissionResolver` employs a **Strategy Pattern** to evaluate permissions. It switches between "Global," "Wildcard," and "Atomic" strategies to find the fastest path to an authorization decision.
-
----
-## 🛠 Usage
-
-### 1. Setup your Model
-```markdown
-Implement the Authorizable contract and add the HasRoles trait to your User model. This unlocks the relationship and authority checks.
-```
-```php
-use ApurbaLabs\IAM\Traits\HasRoles;
+~~~php
 use ApurbaLabs\IAM\Contracts\Authorizable;
+use ApurbaLabs\IAM\Traits\HasRoles;
+use Illuminate\Foundation\Auth\User as Authenticatable;
 
-class User extends Authenticatable implements Authorizable {
+class User extends Authenticatable implements Authorizable
+{
     use HasRoles;
 }
-```
-### 2. Registering Resources & Actions
-```markdown
-Define your application's domain in AppServiceProvider.php. This populates the internal registry used for the "Four Levels of Truth" engine.
-Register your modules in `AppServiceProvider.php`:
-```
-```php
+~~~
+
+## Register resources and actions
+
+Register application resources in a service provider.
+
+~~~php
 use ApurbaLabs\IAM\Facades\IAM;
 
 public function boot(): void
 {
     IAM::registerResources([
-        'expense' => 'Expense Approval',
-        'requisition' => 'Requisition',
+        'feedback.submission' => 'Customer Feedback',
+        'feedback.report' => 'Feedback Reports',
     ]);
 
     IAM::registerActions([
         'view',
-        'create',
-        'approve',
-        'reject',
+        'export',
     ]);
 }
-```
----
-### Default Actions
+~~~
 
-The IAM system includes a set of built-in default actions.  
-If you do not explicitly register actions, these defaults will be used automatically.
+Custom actions extend the built-in action registry.
 
-#### Default Actions
+Built-in actions include create, read, update, delete, list,
+publish, approve, reject, refund, manage and the wildcard action.
 
-- `create`
-- `read`
-- `update`
-- `delete`
-- `list`
+Preview and synchronize permissions:
 
-#### Workflow Actions
-
-- `publish`
-- `approve`
-- `reject`
-- `refund`
-
-#### Special Actions
-
-- `manage` → Grants all actions for a resource
-- `*` (wildcard) → Full system-level access
-
-#### Custom Actions
-If needed, you can override defaults:
-```php
-IAM::registerActions([
-    'submit',
-    'approve',
-    'archive',
-]);
-```
-💡 Tip: Default actions are recommended for most use cases and ensure consistency across modules.
----
-### 3. Sync Permissions
-Run:
-```bash
+~~~sh
+php artisan iam:sync-permissions --dry-run
 php artisan iam:sync-permissions
-```
-This will generate permissions like:
+~~~
 
-- expense.view
-- expense.approve
-- requisition.create
+Synchronization creates missing permissions by canonical slug,
+preserves existing records and does not remove obsolete grants.
 
-💡 This approach allows fully dynamic and scalable permission management.
+## Roles and permissions
 
-### 4. Authorization Logic
-```md
-#### Via Facade
-The Facade is the most flexible way to check authority, especially for multi-tenant or scoped applications.
-```
-```php
-// Global Check (Is this user an Admin anywhere?)
-IAM::can($user, 'inventory.view');
+Create roles and permissions using trusted application code.
 
-// Contextual Check (Is this user a Manager specifically for Branch 101?)
-IAM::can($user, 'inventory.approve', 101);
+~~~php
+use ApurbaLabs\IAM\Models\Permission;
+use ApurbaLabs\IAM\Models\Role;
 
-```
-```md
-#### Via Middleware
+$role = Role::create([
+    'name' => 'Report Viewer',
+    'slug' => 'report-viewer',
+]);
 
-Perfect for protecting API routes. The middleware automatically looks for an X-Scope-ID header to evaluate contextual permissions.
-```
-```php
-// Single permission check
-Route::middleware('iam:inventory.view')->get('/inventory', ...);
+$permission = Permission::firstOrCreate([
+    'slug' => 'feedback.report.export',
+]);
 
-// Multiple permissions (OR logic)
-Route::middleware('iam:payroll.edit|payroll.manage')->post('/payroll', ...);
+$role->permissions()->syncWithoutDetaching([
+    $permission->id,
+]);
+~~~
 
-```
-### 5. UI Integration (Blade Magic)
-```md
-We’ve provided expressive Blade directives to keep your templates clean. No more messy @if blocks.
-#### Permission Checks
-{{-- Checks if the user can approve in the current branch context --}}
-@iam('invoice.approve', 101)
-    <button class="btn-success">Approve Invoice</button>
-@else
-    <span class="text-muted">Read-only Access</span>
+Assign the role globally or within a verified application scope.
+
+~~~php
+$user->assignRole($role);
+$user->assignRole($role, 101);
+$user->assignRole($role, 102);
+~~~
+
+Remove only the assignment in scope 101:
+
+~~~php
+$user->removeRole($role, 101);
+~~~
+
+Replace assignments within scope 102 only:
+
+~~~php
+$user->syncRoles([$role->id], 102);
+~~~
+
+Omitting the scope targets global assignments only.
+
+Global grants apply globally and within every valid scope.
+Scoped grants apply only within their exact scope.
+
+The host application must authorize role mutations and validate
+scope existence and ownership.
+
+See the [scoped assignment contract](docs/scoped-role-assignment.md).
+
+## Permission checks
+
+~~~php
+use ApurbaLabs\IAM\Facades\IAM;
+
+IAM::can($user, 'feedback.report.export');
+IAM::can($user, 'feedback.report.export', 101);
+~~~
+
+A concrete request for feedback.report.export may be authorized by:
+
+| Grant | Meaning |
+|---|---|
+| feedback.report.export | Exact permission |
+| feedback.report.* | All actions on this resource |
+| feedback.report.manage | All actions on this resource |
+| *.export | Export across resources |
+| *.* | All valid concrete permissions |
+| Full-access role | All valid concrete permissions |
+
+The final dot separates the resource from the action.
+
+Parent resource grants do not automatically authorize nested
+resources. For example, feedback.* does not grant
+feedback.report.export.
+
+Bare abilities, malformed slugs and wildcard authorization
+requests are denied by IAM.
+
+See the [permission contract](docs/permission-contract.md).
+
+## Middleware
+
+Use authentication middleware before IAM permission middleware.
+
+~~~php
+Route::middleware([
+    'auth',
+    'iam:feedback.report.export',
+])->get('/reports', [ReportController::class, 'index']);
+~~~
+
+Multiple permissions may be combined using OR logic.
+
+~~~php
+'iam:feedback.report.view|feedback.report.export'
+~~~
+
+For scoped routes, trusted host middleware must first resolve
+the actual resource and bind its verified scope:
+
+~~~php
+$request->attributes->set(
+    'iam_scope_id',
+    $resource->scope_id
+);
+~~~
+
+Never copy an unverified client scope directly into this attribute.
+
+The optional X-Scope-ID header must match the verified scope.
+Header-only scope selection is not supported.
+
+The application remains responsible for restricting resource
+queries to the authorized scope.
+
+## Blade integration
+
+~~~blade
+@iam('feedback.report.export', 101)
+    <button>Export report</button>
 @endiam
-```
-#### Role Checks
-```md
-@{{-- Check for a role in a specific scope --}}
-@role('manager', 101)
-    <div class="badge">Branch Manager</div>
+
+@role('report-viewer', 101)
+    <span>Report Viewer</span>
 @endrole
-```
-#### Global UI logic
-```md
-{{-- If you omit the second argument, the system checks for Global authority (where scope_id is null):}}
-@role('admin')
-    <nav>System Settings</nav>
-@endrole
+~~~
 
-```
-```md
-### 6. Workflow Resolution
-Need to find who to notify? Use the resolver to find users with specific authority within a specific scope.
-```PHP
-// Returns a collection of Users who can approve invoices for Branch 101
-$approvers = IAM::usersWithPermission('invoice.approve', 101);
-```
----
-## Roadmap
+Blade directives control presentation only. Always enforce
+authorization on the server.
 
-We are committed to making **Laravel IAM** the standard for contextual authorization. Here is what's coming next:
+## Laravel Gate integration
 
-### v0.3.0 - The "Developer Experience" Update
-- [ ] **Custom Middleware Aliases:** Support for `@iam:invoice.view,scope_id` directly in routes.
-- [ ] **Policy Integration:** Seamless bridge between `IAM::can` and Laravel's native `Gate` and `Policy` system.
-- [ ] **Audit Logs:** A built-in observer to log every permission change for compliance.
+Automatic Gate integration is disabled by default.
 
-### v0.4.0 - The "Admin UI" Update
-- [ ] **Blade Component Library:** Pre-built Tailwind components for Role/Permission management.
-- [ ] **Visual Permission Matrix:** A console command to generate a table of who-can-do-what across scopes.
+Publish the package configuration if customization is required:
 
-### v1.0.0 - Stability & Performance
-- [ ] **Caching Layer:** Redis integration for high-performance permission resolution.
-- [ ] **API Documentation:** Comprehensive documentation site with real-world use cases.
-- [ ] **Stable Release:** Long-term support (LTS) version.
+~~~sh
+php artisan vendor:publish --tag=iam-config
+~~~
 
----
-```md
-## 🌟 Support the Project
+Set gate_integration_enabled to boolean true to opt in.
 
-If this package saved you time or simplified your authorization logic:
+Explicitly registered host Gates retain their decisions relative
+to the IAM bridge, including denials.
 
-👉 Give it a **⭐ Star on GitHub**
+IAM may grant unregistered canonical abilities with zero
+arguments or one valid scope argument.
 
-Your support helps grow the project and bring more advanced features to the community 🚀
----
-📄 License
-The MIT License (MIT). Please see License File for more information.
+Model and class policy arguments are left to Laravel.
+
+An IAM grant can short-circuit later authorization callbacks.
+Review host Gate callbacks and overlapping ability names
+before enabling the integration.
+
+## Management API
+
+Package management routes are disabled by default.
+
+Enable them only after:
+
+1. Configuring Laravel Sanctum and the api middleware group.
+2. Defining the host application's iam.manage Gate.
+3. Reviewing administrator privileges.
+4. Setting management_enabled to boolean true.
+
+Example host-controlled management authorization:
+
+~~~php
+use Illuminate\Support\Facades\Gate;
+
+Gate::define(
+    'iam.manage',
+    fn (\App\Models\User $user): bool =>
+        $user->is_iam_administrator === true
+);
+~~~
+
+The administrator flag is an example host application field.
+It must be controlled by trusted application code and must
+not be user-editable.
+
+Treat management operators as fully trusted administrators.
+Review other Gate::before callbacks that could override this Gate.
+
+Do not expose internal package controllers through custom routes
+without equivalent authentication and authorization controls.
+
+See the [upgrade guide](UPGRADING.md) for cache and deployment
+requirements.
+
+## Workflow and administrative queries
+
+~~~php
+$approvers = IAM::usersWithPermission(
+    'invoice.approve',
+    101
+);
+
+$managers = IAM::usersWithRole('manager', 101);
+
+$roles = IAM::rolesForUser($user);
+
+$permissions = IAM::permissionsForUser($user);
+~~~
+
+The last two methods return cross-scope inventories for
+administrative display. They are not authorization checks.
+
+Permission resolution currently reads from the database to avoid
+stale cached grants. Workflow resolution may perform additional
+queries per candidate user.
+
+## Security boundaries
+
+IAM provides authorization primitives. The host application
+remains responsible for:
+
+- Authentication and account lifecycle.
+- Tenant and resource ownership validation.
+- Scope isolation in database queries.
+- Authorization of administrative mutations.
+- Protection of sensitive application data.
+- Reviewing wildcard and full-access grants.
+- Safe migration and deployment procedures.
+
+Direct SQL and bulk query updates can bypass model validation.
+Direct pivot mutations can bypass assignment service safeguards.
+
+## Documentation
+
+- [Upgrade guide](UPGRADING.md)
+- [Changelog](CHANGELOG.md)
+- [Permission contract](docs/permission-contract.md)
+- [Scoped assignment contract](docs/scoped-role-assignment.md)
+- [Development roadmap](docs/roadmap.md)
+
+## License
+
+Laravel IAM is open-source software licensed under the
+[MIT License](LICENSE).

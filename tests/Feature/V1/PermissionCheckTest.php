@@ -14,7 +14,7 @@ class PermissionCheckTest extends TestCase
 {
     use RefreshDatabase;
 
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function it_can_resolve_complex_saas_permissions()
     {
         // 1. Setup Data

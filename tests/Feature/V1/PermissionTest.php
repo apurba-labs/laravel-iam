@@ -1,42 +1,37 @@
 <?php
-namespace ApurbaLabs\IAM\Tests\Feature\V1;
 
-use ApurbaLabs\IAM\Tests\TestCase;
+namespace ApurbaLabs\IAM\Tests\Feature\V1;
 
 use ApurbaLabs\IAM\Exceptions\InvalidPermissionException;
 use ApurbaLabs\IAM\Models\Permission;
+use ApurbaLabs\IAM\Tests\TestCase;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 class PermissionTest extends TestCase
 {
     use RefreshDatabase;
 
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function it_throws_exception_if_slug_is_missing()
     {
         $this->expectException(InvalidPermissionException::class);
         $this->expectExceptionMessage("A unique 'slug' is required");
-        // This should trigger the exception
         Permission::create(['name' => 'Just a Name']);
     }
 
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function it_throws_exception_with_correct_message_if_slug_is_missing()
     {
-        // Tell PHPUnit to expect the class
         $this->expectException(InvalidPermissionException::class);
-        
-        // Tell PHPUnit to expect this EXACT string
+
         $this->expectExceptionMessage("A unique 'slug' is required to create a Permission");
 
-        // Trigger the action
-        Permission::create(['name' => 'Just a Name']); 
+        Permission::create(['name' => 'Just a Name']);
     }
 
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function it_works_fine_when_slug_is_provided()
     {
-        // This should NOT throw an exception
         $permission = Permission::create([
             'slug' => 'invoice.edit',
             'name' => 'Edit Invoice'
@@ -46,18 +41,12 @@ class PermissionTest extends TestCase
         $this->assertEquals('invoice', $permission->resource);
     }
 
-    /** @test */
-    public function debug_exception_message()
+    #[\PHPUnit\Framework\Attributes\Test]
+    public function it_reports_the_missing_slug_with_an_example(): void
     {
-        try {
-            Permission::create(['name' => 'Just a Name']);
-        } catch (\Exception $e) {
-            // This will print the message in your terminal during the test
-            dump($e->getMessage()); 
-            $this->assertInstanceOf(InvalidPermissionException::class, $e);
-            return;
-        }
+        $this->expectException(InvalidPermissionException::class);
+        $this->expectExceptionMessage("A unique 'slug' is required to create a Permission (e.g., 'invoice.view').");
 
-        $this->fail('Exception was not thrown!');
+        Permission::create(['name' => 'Just a Name']);
     }
 }

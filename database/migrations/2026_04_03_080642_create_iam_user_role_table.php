@@ -34,9 +34,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::disableForeignKeyConstraints();
         Schema::dropIfExists('iam_user_role');
-        Schema::dropIfExists('users');
-        Schema::enableForeignKeyConstraints();
     }
 };

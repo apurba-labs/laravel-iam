@@ -2,28 +2,27 @@
 
 namespace ApurbaLabs\IAM\Providers;
 
-use Illuminate\Support\ServiceProvider;
-
+use ApurbaLabs\IAM\Console\Commands\SyncPermissions;
+use ApurbaLabs\IAM\Contracts\Authorizable;
 use ApurbaLabs\IAM\IAMManager;
 use ApurbaLabs\IAM\Middleware\CheckPermission;
+use ApurbaLabs\IAM\Services\RBAC\ActionRegistry;
+use ApurbaLabs\IAM\Services\RBAC\AssignmentScope;
 use ApurbaLabs\IAM\Services\RBAC\PermissionResolver;
 use ApurbaLabs\IAM\Services\RBAC\ResourceRegistry;
-use ApurbaLabs\IAM\Services\RBAC\ActionRegistry;
-use ApurbaLabs\IAM\Contracts\Authorizable;
-
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Gate;
-
+use Illuminate\Support\ServiceProvider;
 
 class IAMServiceProvider extends ServiceProvider
 {
     public function register()
     {
-        // Bind the Registry as a Singleton (The storage for resources)
+        $this->mergeConfigFrom(__DIR__ . '/../../config/iam.php', 'iam');
+
         $this->app->singleton(ResourceRegistry::class);
         $this->app->singleton(ActionRegistry::class);
 
-        // Bind the Resolver to the Service Container
         $this->app->singleton('iam', function ($app) {
             return new IAMManager(
                 $app->make(ResourceRegistry::class),
@@ -31,55 +30,64 @@ class IAMServiceProvider extends ServiceProvider
                 new PermissionResolver()
             );
         });
-        // Register the Middleware Alias
         $this->app['router']->aliasMiddleware('iam', CheckPermission::class);
     }
 
     public function boot()
     {
-        // Load migrations
-        $this->loadMigrationsFrom(__DIR__.'/../../database/migrations');
-        // Load routes
-        $this->loadRoutesFrom(__DIR__.'/../../routes/api.php');
-
-        if ($this->app->runningInConsole()) {
-            $this->commands([
-                \ApurbaLabs\IAM\Console\Commands\SyncPermissions::class,
-            ]);
+        $this->loadMigrationsFrom(__DIR__ . '/../../database/migrations');
+        if (config('iam.management_enabled') === true) {
+            $this->loadRoutesFrom(__DIR__ . '/../../routes/api.php');
         }
 
-        // Bridge to Laravel's native Gate system
-        Gate::before(function ($user, $ability, $arguments) {
+        if ($this->app->runningInConsole()) {
+            $this->publishes([
+                __DIR__ . '/../../config/iam.php' => config_path('iam.php'),
+            ], 'iam-config');
 
-            if ($user instanceof Authorizable) {
-                // Laravel passes extra arguments to the Gate as an array in $params
-                // We take the first element as the scopeId
-                // If we call $user->can('perm', 505), $arguments is [0 => 505]
-                // We must extract the actual ID:
-                $scopeId = is_array($arguments) ? ($arguments[0] ?? null) : $arguments;
+            $this->commands([SyncPermissions::class]);
+        }
 
-                if (app('iam')->can($user, $ability, $scopeId)) {
-                    return true;
-                }
+        Gate::before(function ($user, $ability, array $arguments): ?bool {
+            if (config('iam.gate_integration_enabled') !== true) {
+                return null;
             }
-            return null; // Fallback to standard policies if IAM doesn't match
+
+            // Explicit host abilities take precedence even over IAM full access.
+            if (!$user instanceof Authorizable || $ability === 'iam.manage' || Gate::has($ability)) {
+                return null;
+            }
+
+            // Only unregistered abilities with zero or one scope argument use IAM.
+            if (!array_is_list($arguments) || count($arguments) > 1) {
+                return null;
+            }
+
+            $scopeId = $arguments[0] ?? null;
+            if (!AssignmentScope::valid($scopeId)) {
+                return null;
+            }
+
+            return app('iam')->can($user, $ability, $scopeId) ? true : null;
         });
-        
-        // Register Blade Directives
+
         $this->registerBladeDirectives();
     }
+
     protected function registerBladeDirectives()
     {
-        // 1. @iam('resource.action', $scopeId)
-        // Checks if the user has the permission in a specific context.
-        Blade::if('iam', function ($permission, $scopeId = null) {
-            return auth()->check() && app('iam')->can(auth()->user(), $permission, $scopeId);
+        Blade::if('iam', function ($permission, $scopeId = null): bool {
+            $user = auth()->user();
+
+            return $user instanceof Authorizable && app('iam')->can($user, $permission, $scopeId);
         });
 
-        // 2. @role('manager', $scopeId)
-        // Checks if the user has a specific role in a specific context.
-        Blade::if('role', function ($role, $scopeId = null) {
-            return auth()->check() && method_exists(auth()->user(), 'hasRole') && auth()->user()->hasRole($role, $scopeId);
+        Blade::if('role', function ($role, $scopeId = null): bool {
+            $user = auth()->user();
+
+            return $user instanceof Authorizable
+                && method_exists($user, 'hasRole')
+                && $user->hasRole($role, $scopeId);
         });
     }
 }

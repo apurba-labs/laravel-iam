@@ -15,9 +15,11 @@ class AuthorizationComparisonTest extends TestCase
 {
     use RefreshDatabase;
 
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function it_verifies_both_native_can_and_package_can_iam_work_identically()
     {
+        config(['iam.gate_integration_enabled' => true]);
+
         // Setup: Define credentials
         $roleName = 'manager';
         $scopeId = 505;

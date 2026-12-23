@@ -1,8 +1,10 @@
 <?php
+
 namespace ApurbaLabs\IAM\Traits;
 
-use ApurbaLabs\IAM\Models\Role;
 use ApurbaLabs\IAM\Models\Permission;
+use ApurbaLabs\IAM\Models\Role;
+use ApurbaLabs\IAM\Services\RBAC\AssignmentScope;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Facades\Cache;
 
@@ -14,8 +16,9 @@ trait HasRoles
     public function roles(): BelongsToMany
     {
         return $this->belongsToMany(Role::class, 'iam_user_role')
-                    ->withPivot('scope_id');
+            ->withPivot('scope_id');
     }
+
     /**
      * Check if user has a specific role in a specific scope.
      */
@@ -25,7 +28,7 @@ trait HasRoles
             ->where(function ($q) use ($role) {
                 $q->where('name', $role)->orWhere('slug', $role);
             })
-            ->wherePivot('scope_id', $scopeId)
+            ->where(fn ($query) => AssignmentScope::constrain($query, $scopeId))
             ->exists();
     }
 
@@ -34,6 +37,10 @@ trait HasRoles
      */
     public function assignRole($roleIdentifier, $scopeId = null)
     {
+        if (!AssignmentScope::valid($scopeId)) {
+            throw new \InvalidArgumentException('Invalid IAM scope.');
+        }
+
         $role = null;
 
         // If it's already a Role object, use it directly
@@ -59,7 +66,7 @@ trait HasRoles
             
             $this->flushIAMCache();
             
-            return $this; // Return $this for chaining
+            return $this;
         }
 
         throw new \Exception("Role [{$roleIdentifier}] not found.");
@@ -70,6 +77,10 @@ trait HasRoles
      */
     public function syncRoles(array $roles, $scopeId = null)
     {
+        if (!AssignmentScope::valid($scopeId)) {
+            throw new \InvalidArgumentException('Invalid IAM scope.');
+        }
+
         $payload = [];
 
         foreach ($roles as $roleId) {
@@ -93,10 +104,8 @@ trait HasRoles
     {
         return Permission::query()
             ->whereHas('roles.users', function ($q) use ($scopeId) {
-                $q->where('users.id', $this->id)
-                  ->when($scopeId, function ($sq) use ($scopeId) {
-                      $sq->where('iam_user_role.scope_id', $scopeId);
-                  });
+                $q->whereKey($this->getKey());
+                AssignmentScope::constrain($q, $scopeId);
             })
             ->get();
     }

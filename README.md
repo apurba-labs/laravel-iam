@@ -6,6 +6,46 @@
 
 A powerful, context-aware Identity and Access Management (IAM) system for Laravel. Inspired by AWS IAM, built for modern SaaS architectures.
 
+## Security and upgrade guide
+
+**Breaking change.** All package routes under /api/iam, including check and user role listings, are disabled by default. Applications using only IAM in PHP, Blade, middleware or Gate need no Sanctum installation. Clear old route and configuration caches **before serving upgraded code**. Old cached routes may still lack authorization middleware.
+
+To enable management, configure Laravel Sanctum and the api middleware group, run `php artisan vendor:publish --tag=iam-config` and set management_enabled to boolean true in config/iam.php. Define a host Gate in a service provider's boot method. For example, with a host-controlled boolean administrator flag on the user model,
+
+~~~php
+\Illuminate\Support\Facades\Gate::define('iam.manage',
+    fn (\App\Models\User $user): bool => $user->is_iam_administrator === true
+);
+~~~
+
+Keep that flag outside user-editable data. Reserve iam.manage for this Gate. The IAM Gate bridge skips it, including for wildcard and full-access roles. Audit host Gate::before callbacks because they can override a defined Gate. Rebuild configuration and route caches in that order after changes. Resource route names now start with iam.
+
+Treat management operators as fully trusted. They can create full-access and system roles, promote regular roles, sync visible roles (including system roles), change scopes and grant wildcard permissions. System roles cannot be edited, deleted or remapped by HTTP. Permissions backing hidden or system roles cannot be edited or deleted by HTTP. Use trusted application code for protected changes. POST /api/iam/check evaluates the caller globally and rejects scope input.
+
+### Laravel Gate and policy precedence
+
+**Compatibility change for overlapping names.** A registered Laravel ability now owns its decision, including a denial. For example, if the host defines a Gate for billing.export, Laravel checks that Gate even when IAM grants billing.* or full access. Review duplicate names before upgrading. An explicit IAM::can call still evaluates IAM grants alone. The management endpoint always requires the host's iam.manage Gate.
+
+For unregistered abilities, the IAM Gate bridge accepts no arguments or one positional scope ID (including null). Model instances, class names and other policy arguments pass through to Laravel. An IAM denial leaves native authorization available. A positive IAM decision short-circuits subsequent callbacks.
+
+Laravel cannot infer whether an unregistered name is intended for IAM. Full access and wildcards can therefore allow unrelated unregistered checks, including a bare ability without a model. Register host-only checks explicitly with Gate::define or supply the model or class to its policy. Avoid relying on a bare ability being undefined as a denial. Review other host Gate callbacks independently.
+
+Authenticated users outside the IAM Authorizable contract receive HTTP 403 from IAM permission middleware and fail both IAM Blade conditions. Native Laravel authorization remains available.
+
+### Scope rules
+
+Only null denotes global access. Use positive PHP integers or canonical decimal strings within PHP integer range. Invalid IDs deny checks. Assignment helpers reject them. Global grants apply globally and in every valid scope. Scoped grants apply only in their own scope. This includes wildcard, manage and full-access grants and workflow queries. No matching assignment means no IAM grant. Host policies can independently authorize through Gate. rolesForUser and permissionsForUser are cross-scope inventories, unsuitable for access checks.
+
+**Middleware change.** Routes default to global checks. For scoped operations run host middleware first, resolve the actual resource and bind its verified scope before IAM runs.
+
+~~~php
+$request->attributes->set('iam_scope_id', $invoice->scope_id);
+~~~
+
+Reject missing or unknown resource scopes in that middleware and restrict data queries to the same scope. Never copy an unverified client value into the attribute. X-Scope-ID is optional and must match the bound scope. Header-only scoping now returns 403. The package validates ID format without requiring an iam_scopes row for programmatic checks.
+
+Permission reads now query the database directly to avoid stale grants after mapping changes. Account for additional reads when sizing workloads.
+
 ## Quick Example
 
 ```php
@@ -191,7 +231,7 @@ This will generate permissions like:
 The Facade is the most flexible way to check authority, especially for multi-tenant or scoped applications.
 ```
 ```php
-// Global Check (Is this user an Admin anywhere?)
+// Global Check (Does this user have global inventory access?)
 IAM::can($user, 'inventory.view');
 
 // Contextual Check (Is this user a Manager specifically for Branch 101?)
@@ -201,7 +241,7 @@ IAM::can($user, 'inventory.approve', 101);
 ```md
 #### Via Middleware
 
-Perfect for protecting API routes. The middleware automatically looks for an X-Scope-ID header to evaluate contextual permissions.
+Perfect for protecting API routes. Bind the verified resource scope before IAM middleware as described above.
 ```
 ```php
 // Single permission check

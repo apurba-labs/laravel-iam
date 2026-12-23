@@ -2,11 +2,12 @@
 
 namespace ApurbaLabs\IAM;
 
-use Illuminate\Support\Collection;
 use ApurbaLabs\IAM\Contracts\Authorizable;
 use ApurbaLabs\IAM\Services\RBAC\ActionRegistry;
-use ApurbaLabs\IAM\Services\RBAC\ResourceRegistry;
+use ApurbaLabs\IAM\Services\RBAC\AssignmentScope;
 use ApurbaLabs\IAM\Services\RBAC\PermissionResolver;
+use ApurbaLabs\IAM\Services\RBAC\ResourceRegistry;
+use Illuminate\Support\Collection;
 
 class IAMManager
 {
@@ -32,33 +33,9 @@ class IAMManager
         string $permission,
         $scopeId = null
     ): bool {
-        if ($this->hasGlobalFullAccessRole($user)) {
-            return true;
-        }
-
-        return $this->resolver->can(
-            $user,
-            $permission,
-            $scopeId
-        );
+        return $this->resolver->can($user, $permission, $scopeId);
     }
 
-    private function hasGlobalFullAccessRole(
-        Authorizable $user
-    ): bool {
-        if (! method_exists($user, 'roles')) {
-            return false;
-        }
-
-        return $user->roles()
-            ->where('iam_roles.has_full_access', true)
-            ->wherePivotNull('scope_id')
-            ->exists();
-    }
-
-    /**
-     * Find users with permission.
-     */
     public function usersWithPermission(
         string $permission,
         $scopeId = null
@@ -82,9 +59,7 @@ class IAMManager
             ->whereHas('roles', function ($query) use ($role, $scopeId) {
                 $query->where('slug', $role);
 
-                if ($scopeId) {
-                    $query->wherePivot('scope_id', $scopeId);
-                }
+                AssignmentScope::constrain($query, $scopeId);
             })
             ->get();
     }
@@ -101,10 +76,7 @@ class IAMManager
     }
 
     /**
-     * Get all direct/effective permissions for user.
-     *
-     * NOTE: Basic implementation for now.
-     * Can evolve later for wildcard/expanded permissions.
+     * List assigned permissions across scopes for display, never for authorization.
      */
     public function permissionsForUser(
         Authorizable $user

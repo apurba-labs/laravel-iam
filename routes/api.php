@@ -1,15 +1,16 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
-
 use ApurbaLabs\IAM\Http\Controllers\Api\CheckController;
-use ApurbaLabs\IAM\Http\Controllers\Api\RoleController;
 use ApurbaLabs\IAM\Http\Controllers\Api\PermissionController;
+use ApurbaLabs\IAM\Http\Controllers\Api\RoleController;
 use ApurbaLabs\IAM\Http\Controllers\Api\ScopeController;
 use ApurbaLabs\IAM\Http\Controllers\Api\UserRoleController;
+use ApurbaLabs\IAM\Middleware\AuthorizeManagement;
+use Illuminate\Support\Facades\Route;
 
 Route::prefix('api/iam')
-    ->middleware(['api', 'auth:sanctum'])
+    ->name('iam.')
+    ->middleware(['api', 'auth:sanctum', AuthorizeManagement::class])
     ->group(function () {
 
         /*

@@ -2,45 +2,40 @@
 
 namespace ApurbaLabs\IAM\Middleware;
 
+use ApurbaLabs\IAM\Contracts\Authorizable;
+use ApurbaLabs\IAM\Services\RBAC\AssignmentScope;
 use Closure;
 use Illuminate\Http\Request;
 
 class CheckPermission
 {
-    /**
-     * Handle an incoming request.
-     * * Usage in Route: 
-     * ->middleware('iam:invoice.view') // Single
-     * ->middleware('iam:invoice.view|invoice.edit') // Multiple (OR logic)
-     */
-    public function handle(Request $request, Closure $next, string $permissions) // 👈 Changed to $permissions
+    public function handle(Request $request, Closure $next, string $permissions)
     {
         $user = $request->user();
 
-        // Check if user is logged in
         if (!$user) {
-            return $request->expectsJson() 
-                ? response()->json(['message' => 'Unauthenticated'], 401) 
+            return $request->expectsJson()
+                ? response()->json(['message' => 'Unauthenticated'], 401)
                 : abort(401);
         }
 
-        /** 
-         * Identify the Scope (The "Branch" or "Tenant")
-         * Standard SaaS approach: Look for 'X-Scope-ID' in the header. 
-         */
-        $scopeId = $request->header('X-Scope-ID');
+        abort_unless($user instanceof Authorizable, 403);
 
-        // Split permissions by pipe | to support multiple checks
-        $permissionArray = explode('|', $permissions);
+        // The host binds the resource scope. A header can only confirm it.
+        $scopeId = $request->attributes->get('iam_scope_id');
+        abort_unless(AssignmentScope::valid($scopeId), 403);
 
-        foreach ($permissionArray as $perm) {
-            // If the user has ANY of the permissions, we let them through
-            if (app('iam')->can($user, trim($perm), $scopeId)) {
+        if ($request->headers->has('X-Scope-ID')) {
+            $headers = $request->headers->all('X-Scope-ID');
+            abort_if($scopeId === null || $headers !== [(string) $scopeId], 403);
+        }
+
+        foreach (explode('|', $permissions) as $permission) {
+            if (app('iam')->can($user, trim($permission), $scopeId)) {
                 return $next($request);
             }
         }
 
-        // Forbidden if no matches found
         return $request->expectsJson()
             ? response()->json([
                 'error' => 'Forbidden',

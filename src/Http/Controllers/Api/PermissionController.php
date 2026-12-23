@@ -2,9 +2,9 @@
 
 namespace ApurbaLabs\IAM\Http\Controllers\Api;
 
+use ApurbaLabs\IAM\Models\Permission;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
-use ApurbaLabs\IAM\Models\Permission;
 
 class PermissionController extends Controller
 {
@@ -60,6 +60,8 @@ class PermissionController extends Controller
      */
     public function update(Request $request, Permission $permission)
     {
+        $this->ensureMutable($permission);
+
         $data = $request->validate([
             'slug' => [
                 'required',
@@ -86,10 +88,19 @@ class PermissionController extends Controller
      */
     public function destroy(Permission $permission)
     {
+        $this->ensureMutable($permission);
+
         $permission->delete();
 
         return response()->json([
             'message' => 'Permission deleted successfully.',
         ]);
+    }
+
+    private function ensureMutable(Permission $permission): void
+    {
+        abort_if($permission->roles()->where(function ($query) {
+            $query->where('is_system', true)->orWhere('is_hidden', true);
+        })->exists(), 403);
     }
 }

@@ -1,14 +1,17 @@
 <?php
+
 namespace ApurbaLabs\IAM\Http\Controllers\Api;
 
+use ApurbaLabs\IAM\Contracts\Authorizable;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
-use ApurbaLabs\IAM\Contracts\Authorizable;
 
 class CheckController extends Controller
 {
     public function check(Request $request)
     {
+        // This endpoint reports global authority only.
+        abort_if($request->headers->has('X-Scope-ID') || $request->exists('scope_id'), 422);
         $request->validate(['permission' => 'required|string']);
 
         $user = $request->user();

@@ -113,6 +113,7 @@ class RoleController extends Controller
         Role $role
     ) {
         $role = $this->ensureVisible($role);
+        abort_if($role->is_system, 403);
 
         $data = $request->validate([
             'name' => [
@@ -170,7 +171,7 @@ class RoleController extends Controller
 
         if ($role->is_system) {
             throw ValidationException::withMessages([
-                'role' => 'System roles cannot be deleted. Disable system protection first.',
+                'role' => 'System roles cannot be deleted.',
             ]);
         }
 
@@ -210,6 +211,7 @@ class RoleController extends Controller
         Role $role
     ) {
         $role = $this->ensureVisible($role);
+        abort_if($role->is_system, 403);
 
         if ($role->has_full_access) {
             throw ValidationException::withMessages([

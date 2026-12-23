@@ -10,9 +10,9 @@ class IAMTestDataSeeder extends Seeder
     public function run()
     {
         // Create Core Permissions
-        $p1 = Permission::create(['name' => 'invoice.approve']);
-        $p2 = Permission::create(['name' => 'invoice.*']); // Wildcard
-        $p3 = Permission::create(['name' => '*.*']);       // Super Admin
+        $p1 = Permission::firstOrCreate(['slug' => 'invoice.approve']);
+        $p2 = Permission::firstOrCreate(['slug' => 'invoice.*']); // Wildcard
+        $p3 = Permission::firstOrCreate(['slug' => '*.*']);       // Super Admin
 
         // Create Roles
         $admin = Role::create(['name' => 'Admin', 'slug' => 'admin']);

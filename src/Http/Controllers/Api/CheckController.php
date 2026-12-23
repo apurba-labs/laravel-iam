@@ -3,6 +3,7 @@
 namespace ApurbaLabs\IAM\Http\Controllers\Api;
 
 use ApurbaLabs\IAM\Contracts\Authorizable;
+use ApurbaLabs\IAM\Services\RBAC\PermissionSlug;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 
@@ -12,7 +13,18 @@ class CheckController extends Controller
     {
         // This endpoint reports global authority only.
         abort_if($request->headers->has('X-Scope-ID') || $request->exists('scope_id'), 422);
-        $request->validate(['permission' => 'required|string']);
+        $request->validate([
+            'permission' => [
+                'bail',
+                'required',
+                'string',
+                function ($attribute, $value, $fail) {
+                    if (PermissionSlug::matchingGrants($value) === []) {
+                        $fail('A concrete permission slug is required.');
+                    }
+                },
+            ],
+        ]);
 
         $user = $request->user();
 

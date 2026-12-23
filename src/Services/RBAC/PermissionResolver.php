@@ -10,7 +10,6 @@ class PermissionResolver
             return [];
         }
 
-        // Pivot sync and permission edits do not reliably invalidate user cache entries.
         return $user->permissions($scopeId)->pluck('slug')->all();
     }
 
@@ -20,16 +19,25 @@ class PermissionResolver
             return false;
         }
 
+        $slugs = PermissionSlug::matchingGrants($permission);
+
+        if ($slugs === []) {
+            return false;
+        }
+
         if (method_exists($user, 'roles')) {
-            $roles = $user->roles()->where('iam_roles.has_full_access', true);
+            $roles = $user->roles()
+                ->where('iam_roles.has_full_access', true);
+
             AssignmentScope::constrain($roles, $scopeId);
+
             if ($roles->exists()) {
                 return true;
             }
         }
 
         return array_intersect(
-            $this->matchingSlugs($permission),
+            $slugs,
             $this->userPermissions($user, $scopeId)
         ) !== [];
     }
@@ -37,11 +45,16 @@ class PermissionResolver
     public function usersWithPermission(string $permission, $scopeId = null)
     {
         $userModel = config('auth.providers.users.model');
-        $slugs = $this->matchingSlugs($permission);
+        $slugs = PermissionSlug::matchingGrants($permission);
 
-        return $userModel::query()
+        if ($slugs === [] || !AssignmentScope::valid($scopeId)) {
+            return (new $userModel())->newCollection();
+        }
+
+        $candidates = $userModel::query()
             ->whereHas('roles', function ($roles) use ($slugs, $scopeId) {
                 AssignmentScope::constrain($roles, $scopeId);
+
                 $roles->where(function ($query) use ($slugs) {
                     $query->where('iam_roles.has_full_access', true)
                         ->orWhereHas('permissions', function ($permissions) use ($slugs) {
@@ -50,18 +63,11 @@ class PermissionResolver
                 });
             })
             ->get();
-    }
 
-    private function matchingSlugs(string $permission): array
-    {
-        $slugs = [$permission, '*.*'];
-        if (str_contains($permission, '.')) {
-            [$resource, $action] = explode('.', $permission);
-            $slugs[] = "{$resource}.*";
-            $slugs[] = "{$resource}.manage";
-            $slugs[] = "*.{$action}";
-        }
-
-        return $slugs;
+        // SQL collations may match differently across database engines.
+        // Confirm every candidate using the same authorization rules.
+        return $candidates->filter(
+            fn ($user) => $this->can($user, $permission, $scopeId)
+        )->values();
     }
 }

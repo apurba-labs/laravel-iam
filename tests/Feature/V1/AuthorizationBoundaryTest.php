@@ -64,14 +64,14 @@ class AuthorizationBoundaryTest extends TestCase
         $this->assertFalse(Gate::forUser($user)->allows('billing.export'));
     }
 
-    public function test_unregistered_bare_ability_still_uses_iam(): void
+    public function test_unregistered_bare_ability_is_not_granted_by_iam(): void
     {
         config(['iam.gate_integration_enabled' => true]);
 
         $user = $this->withGrant('*.*');
 
         $this->assertFalse(Gate::has('exportReports'));
-        $this->assertTrue(Gate::forUser($user)->allows('exportReports'));
+        $this->assertFalse(Gate::forUser($user)->allows('exportReports'));
     }
 
     public function test_host_can_allow_an_ability_without_an_iam_assignment(): void

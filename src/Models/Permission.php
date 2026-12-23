@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use ApurbaLabs\IAM\Database\Factories\PermissionFactory;
 use ApurbaLabs\IAM\Exceptions\InvalidPermissionException;
 use Illuminate\Support\Str;
+use ApurbaLabs\IAM\Services\RBAC\PermissionSlug;
 
 class Permission extends Model
 {
@@ -27,29 +28,29 @@ class Permission extends Model
 
     protected static function booted(): void
     {
-        static::creating(function ($permission) {
-            /**
-             * We now use 'slug' (e.g., 'invoice.approve') to derive resource and action.
-             * If 'name' is empty, we prettify the slug for the UI.
-             */
-            
-            if (empty($permission->slug)) {
-                throw InvalidPermissionException::slugRequired(); // slug is mandatory now
+        static::saving(function (Permission $permission): void {
+            if ($permission->slug === null || $permission->slug === '') {
+                throw InvalidPermissionException::slugRequired();
             }
 
-            // Split Slug for Resource & Action
-            if (str_contains($permission->slug, '.')) {
-                [$resource, $action] = explode('.', $permission->slug, 2);
-                $permission->resource = $permission->resource ?? $resource;
-                $permission->action = $permission->action ?? $action;
+            if (!PermissionSlug::valid($permission->slug)) {
+                throw new InvalidPermissionException(
+                    'Invalid canonical permission slug.'
+                );
             }
 
-            // Auto-generate Name for UI if not provided
-            // e.g., 'invoice.approve' -> 'Invoice Approve'
+            [$resource, $action] = PermissionSlug::split(
+                $permission->slug
+            );
+
+            $permission->resource = $resource;
+            $permission->action = $action;
+
             if (empty($permission->name)) {
-                $permission->name = Str::headline(str_replace('.', ' ', $permission->slug));
+                $permission->name = Str::headline(
+                    str_replace('.', ' ', $permission->slug)
+                );
             }
         });
     }
-    
 }

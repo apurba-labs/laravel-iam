@@ -3,6 +3,7 @@
 namespace ApurbaLabs\IAM\Http\Controllers\Api;
 
 use ApurbaLabs\IAM\Models\Permission;
+use ApurbaLabs\IAM\Services\RBAC\PermissionSlug;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 
@@ -37,6 +38,11 @@ class PermissionController extends Controller
             'slug' => [
                 'required',
                 'string',
+                function ($attribute, $value, $fail) {
+                    if (!PermissionSlug::valid($value)) {
+                        $fail('The permission slug is invalid.');
+                    }
+                },
                 'unique:iam_permissions,slug',
             ],
             'name' => [
@@ -66,6 +72,11 @@ class PermissionController extends Controller
             'slug' => [
                 'required',
                 'string',
+                function ($attribute, $value, $fail) {
+                    if (!PermissionSlug::valid($value)) {
+                        $fail('The permission slug is invalid.');
+                    }
+                },
                 'unique:iam_permissions,slug,' . $permission->id,
             ],
             'name' => [

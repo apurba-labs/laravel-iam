@@ -2,7 +2,7 @@
 
 Notable changes to Laravel IAM are documented here.
 
-## [2.0.0] - Unreleased
+## [2.0.0] - 2026-12-24
 
 This major release focuses on authorization security,
 migration ownership and database integrity.
@@ -78,11 +78,6 @@ installing version 2.0.
 No automatic cleanup or normalization of legacy permission
 records is performed.
 
-## Previous releases
-
-See the repository's existing release tags for versions
-1.0.2 and earlier.
-
 ### Dependency foundation
 
 - Target PHP 8.4 and Laravel 12 for this release.
@@ -90,3 +85,8 @@ See the repository's existing release tags for versions
 - Refresh the Composer lock and require stable dependencies.
 - Modernize ten PHPUnit test annotations using attributes.
 - Defer Laravel 13 compatibility acceptance.
+
+## Previous releases
+
+See the repository's existing release tags for versions
+1.0.2 and earlier.

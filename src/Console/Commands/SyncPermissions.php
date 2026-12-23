@@ -4,63 +4,67 @@ namespace ApurbaLabs\IAM\Console\Commands;
 
 use Illuminate\Console\Command;
 use ApurbaLabs\IAM\Models\Permission;
-
 use ApurbaLabs\IAM\Services\RBAC\ActionRegistry;
 use ApurbaLabs\IAM\Services\RBAC\ResourceRegistry;
 
 class SyncPermissions extends Command
 {
-    /**
-     * The name and signature of the console command.
-     */
     protected $signature = 'iam:sync-permissions {--dry-run : Only show what will be created without saving}';
 
-    /**
-     * The console command description.
-     */
     protected $description = 'Sync registered resources and actions into the iam_permissions table';
 
-    /**
-     * Execute the console command.
-     */
-    public function handle()
+    public function handle(): int
     {
         $resources = app(ResourceRegistry::class)->all();
         $actions = app(ActionRegistry::class)->all();
 
         if (empty($resources)) {
-            $this->warn("No resources registered. Use IAM::registerResources() in your AppServiceProvider.");
-            return;
+            $this->warn('No resources registered. Use IAM::registerResources() in your AppServiceProvider.');
+
+            return self::SUCCESS;
         }
 
-        $this->info("Scanning " . count($resources) . " resources and " . count($actions) . " actions...");
+        $dryRun = (bool) $this->option('dry-run');
+        $created = 0;
+        $existing = 0;
 
-        $count = 0;
-
-        foreach ($resources as $slug => $label) {
+        foreach ($resources as $resource => $label) {
             foreach ($actions as $action) {
-                $permissionName = "{$slug}.{$action}";
-                $description = "Allow " . ucfirst($action) . " on " . ($label ?: ucfirst($slug));
+                $slug = "{$resource}.{$action}";
+                $description = 'Allow ' . ucfirst($action)
+                    . ' on ' . ($label ?: ucfirst($resource));
 
-                if ($this->option('dry-run')) {
-                    $this->line("<info>[Dry-Run]</info> Would create: <comment>{$permissionName}</comment>");
+                if ($dryRun) {
+                    if (Permission::where('slug', $slug)->exists()) {
+                        $existing++;
+                        $this->line("[Dry-Run] Already exists: {$slug}");
+                    } else {
+                        $created++;
+                        $this->line("[Dry-Run] Would create: {$slug}");
+                    }
+
                     continue;
                 }
 
-                // Create or Update the permission
-                Permission::firstOrCreate(
-                    ['name' => $permissionName],
+                $permission = Permission::firstOrCreate(
+                    ['slug' => $slug],
                     ['description' => $description]
                 );
 
-                $count++;
+                if ($permission->wasRecentlyCreated) {
+                    $created++;
+                } else {
+                    $existing++;
+                }
             }
         }
 
-        if (!$this->option('dry-run')) {
-            $this->info("Successfully synced {$count} permissions to the database!");
+        if ($dryRun) {
+            $this->info("Dry-run complete. Would create: {$created}; existing: {$existing}.");
         } else {
-            $this->info("Dry-run complete. No database changes were made.");
+            $this->info("Synchronization complete. Created: {$created}; existing: {$existing}.");
         }
+
+        return self::SUCCESS;
     }
 }

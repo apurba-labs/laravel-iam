@@ -10,3 +10,4 @@
 /src/Traits/HasRoles.php whitespace=cr-at-eol
 /tests/Feature/V1/PermissionTest.php whitespace=cr-at-eol
 /tests/Feature/V1/AuthorizationComparisonTest.php whitespace=cr-at-eol
+/src/Console/Commands/SyncPermissions.php whitespace=cr-at-eol

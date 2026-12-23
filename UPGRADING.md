@@ -12,7 +12,7 @@ authorization behavior.
 - Back up the application database and verify restoration.
 - Preserve the existing application and Composer lock file.
 - Test the upgrade against a representative database copy.
-- Review the target PHP, Laravel and database versions.
+- Ensure PHP 8.4 and Laravel 12 compatibility before upgrading.
 - Suspend application writes during production migrations.
 - Review all custom IAM integrations and published migrations.
 
@@ -327,9 +327,9 @@ identified security and migration ownership defects.
 Package acceptance completed with:
 
 - PHP 8.4.21.
-- Laravel 11.51.0.
-- PHPUnit 10.5.63.
-- SQLite: 153 tests and 687 assertions.
+- Laravel 12.78.0.
+- PHPUnit 11.5.58.
+- SQLite: 153 tests and 689 assertions.
 - MariaDB 10.11.20 migration and database integrity acceptance.
 - Three independent-connection uniqueness scenarios.
 
@@ -343,3 +343,16 @@ acceptance before production use.
 
 See docs/roadmap.md for outstanding compatibility and
 engineering improvements.
+
+## Framework support in v2.0.0
+
+The v2.0.0 Composer contract targets PHP 8.4 and Laravel 12.
+
+Laravel 10, 11 and 13 are outside the current release
+dependency constraint. Laravel 13 compatibility verification
+is deferred to the planned framework compatibility matrix.
+
+Historical MariaDB 10.11.20 migration, integrity and
+concurrency acceptance was performed before the Laravel 12
+dependency refresh. Full application integration on Laravel 12
+and MariaDB remains a separate acceptance milestone.

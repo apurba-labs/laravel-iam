@@ -35,14 +35,14 @@ disabled by default.
 ## Requirements and verification
 
 - PHP 8.4 within the supported Composer constraint.
-- A Laravel application with a compatible users table.
+- Laravel 12 with a compatible users table.
 - A compatible relational database.
 
 | Component | Verification |
 |---|---|
 | PHP 8.4.21 | Passed |
-| Laravel 11.51.0 | Package regression passed |
-| SQLite | 153 tests, 687 assertions |
+| Laravel 12.78.0 | Package regression passed |
+| SQLite | 153 tests, 689 assertions |
 | MariaDB 10.11.20 | Migration and database integrity acceptance |
 
 MariaDB acceptance includes installation, rollback, populated

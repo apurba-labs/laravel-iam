@@ -11,7 +11,7 @@ class ApiPermissionTest extends TestCase
 {
     use RefreshDatabase;
 
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function it_blocks_access_if_user_lacks_middleware_permission()
     {
         $user = User::create(['name' => 'Staff', 'email' => 'staff@test.com', 'password' => '123']);
@@ -23,7 +23,7 @@ class ApiPermissionTest extends TestCase
         $response->assertStatus(403); // Middleware should block this
     }
 
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function it_allows_access_when_scoped_permission_is_assigned()
     {
         // 1. Setup

@@ -13,7 +13,7 @@ class BladeDirectiveTest extends TestCase
 {
     use RefreshDatabase;
 
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function it_can_render_iam_directive()
     {
         $user = $this->createUserWithRole('manager', 101, ['invoice.approve']);

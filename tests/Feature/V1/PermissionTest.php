@@ -11,7 +11,7 @@ class PermissionTest extends TestCase
 {
     use RefreshDatabase;
 
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function it_throws_exception_if_slug_is_missing()
     {
         $this->expectException(InvalidPermissionException::class);
@@ -19,7 +19,7 @@ class PermissionTest extends TestCase
         Permission::create(['name' => 'Just a Name']);
     }
 
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function it_throws_exception_with_correct_message_if_slug_is_missing()
     {
         $this->expectException(InvalidPermissionException::class);
@@ -29,7 +29,7 @@ class PermissionTest extends TestCase
         Permission::create(['name' => 'Just a Name']);
     }
 
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function it_works_fine_when_slug_is_provided()
     {
         $permission = Permission::create([
@@ -41,7 +41,7 @@ class PermissionTest extends TestCase
         $this->assertEquals('invoice', $permission->resource);
     }
 
-    /** @test */
+    #[\PHPUnit\Framework\Attributes\Test]
     public function it_reports_the_missing_slug_with_an_example(): void
     {
         $this->expectException(InvalidPermissionException::class);

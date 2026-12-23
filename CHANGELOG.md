@@ -59,9 +59,11 @@ migration ownership and database integrity.
 ### Verification
 
 - PHP 8.4.21.
-- Laravel 11.51.0.
-- PHPUnit 10.5.63.
-- SQLite: 153 tests, 687 assertions.
+- Laravel 12.78.0.
+- PHPUnit 11.5.58.
+- SQLite: 153 tests, 689 assertions.
+- Zero PHPUnit deprecations.
+- Zero reported Composer security advisories at acceptance.
 - MariaDB 10.11.20 migration and integrity acceptance.
 - Three independent-connection uniqueness scenarios.
 
@@ -80,3 +82,11 @@ records is performed.
 
 See the repository's existing release tags for versions
 1.0.2 and earlier.
+
+### Dependency foundation
+
+- Target PHP 8.4 and Laravel 12 for this release.
+- Upgrade development tooling to Testbench 10 and PHPUnit 11.
+- Refresh the Composer lock and require stable dependencies.
+- Modernize ten PHPUnit test annotations using attributes.
+- Defer Laravel 13 compatibility acceptance.

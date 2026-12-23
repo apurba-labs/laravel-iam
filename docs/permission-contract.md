@@ -113,4 +113,6 @@ This prioritizes authorization correctness but introduces
 additional queries per candidate.
 
 The current package regression uses SQLite in-memory.
-MySQL and MariaDB integration acceptance remains separate.
+MariaDB 10.11.20 migration and database integrity acceptance
+has also passed. Full authorization integration on MariaDB,
+MySQL and PostgreSQL remains subject to separate verification.
